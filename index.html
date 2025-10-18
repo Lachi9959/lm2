@@ -207,8 +207,8 @@
         </div>
         <!-- Assignments -->
         <div class="bg-white rounded p-4 shadow-sm">
-          <h3 class="font-semibold mb-3">Upcoming Assignments</h3>
-          <div id="student-assignments-list" class="space-y-3"></div>
+          <h3 class="font-semibold mb-3">Assignments</h3>
+          <div id="assignments-list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
         </div>
         <!-- Submitted Assignments -->
         <div class="bg-white rounded p-4 shadow-sm">
@@ -353,6 +353,15 @@
   </div>
 
 </main>
+
+  <!-- Assignment Submission Popup -->
+  <div id="assignment-submit-popup" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center hidden z-60">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full text-center shadow-lg">
+      <h3 class="text-lg font-semibold mb-4">Assignment Submitted!</h3>
+      <p class="mb-6">You have successfully submitted the assignment concept explanation.</p>
+      <button onclick="closeAssignmentPopup()" class="px-5 py-2 bg-edulink rounded text-white hover:bg-green-600">OK</button>
+    </div>
+  </div>
 
 <footer class="bg-white shadow-sm mt-8">
     <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -869,17 +878,37 @@ async function enroll(courseId){
 /* ===========================
    Student Dashboard
    =========================== */
-function handleAssignmentSubmit(event, assignmentId) {
-  event.preventDefault();
+function closeAssignmentPopup() {
+  document.getElementById('assignment-submit-popup').classList.add('hidden');
+}
+
+function submitAssignment(assignmentId) {
+  const textarea = document.getElementById(`concept-${assignmentId}`);
+  const fileInput = document.getElementById(`file-${assignmentId}`);
+
+  if (!textarea.value.trim()) {
+    alert('Please enter the concept explanation (up to 500 letters).');
+    return;
+  }
+  if (fileInput.files.length === 0) {
+    alert('Please select a file to upload.');
+    return;
+  }
+
+  // Update the state
   const assignment = state.assignments.find(a => a.id === assignmentId);
   if (assignment) {
     assignment.status = 'Submitted';
-    assignment.submittedFile = event.target.querySelector('input[type="file"]').files[0].name;
+    assignment.submittedFile = fileInput.files[0].name;
     showToast('Assignment submitted successfully!');
-    renderStudentDashboard();
   } else {
     showToast('Error submitting assignment', 'error');
   }
+
+  document.getElementById('assignment-submit-popup').classList.remove('hidden');
+
+  // Re-render the dashboard to reflect the change
+  renderStudentDashboard();
 }
 
 function renderStudentDashboard() {
@@ -891,7 +920,7 @@ function renderStudentDashboard() {
 
   const studentId = state.currentUser.id;
   const coursesList = document.getElementById('my-courses-list');
-  const assignmentsList = document.getElementById('student-assignments-list');
+  const assignmentsList = document.getElementById('assignments-list');
   const feedbackList = document.getElementById('student-feedback-list');
   const overallProgress = document.getElementById('student-overall-progress');
 
@@ -915,28 +944,27 @@ function renderStudentDashboard() {
 
   // Render Assignments
   const myAssignments = state.assignments.filter(a => a.userId === studentId && a.status === 'Pending');
-  assignmentsList.innerHTML = myAssignments.length === 0 ? '<p class="text-gray-500">No upcoming assignments.</p>' : '';
-  myAssignments.forEach(a => {
-    const course = state.courses.find(c => c.id === a.courseId);
-    const item = document.createElement('div');
-    item.className = 'p-3 border rounded-lg';
-    item.innerHTML = `
-      <div class="flex justify-between items-center">
-        <div>
-          <div class="font-semibold text-sm">${a.title}</div>
-          <div class="text-xs text-gray-500">Due: ${a.dueDate} | ${course.title}</div>
-        </div>
-        <button class="text-xs bg-blue-500 text-white px-3 py-1 rounded" onclick="this.nextElementSibling.classList.toggle('hidden')">Submit</button>
-      </div>
-      <div class="hidden mt-3 pt-3 border-t">
-        <form onsubmit="handleAssignmentSubmit(event, '${a.id}')">
-          <input type="file" class="text-sm w-full" required>
-          <button type="submit" class="mt-2 w-full text-sm bg-edulink text-white px-3 py-2 rounded">Upload & Submit</button>
-        </form>
-      </div>
-    `;
-    assignmentsList.appendChild(item);
-  });
+  assignmentsList.innerHTML = ''; // Clear previous content
+  if (myAssignments.length === 0) {
+      assignmentsList.innerHTML = '<p class="text-gray-500 col-span-full">No upcoming assignments.</p>';
+  } else {
+      myAssignments.forEach(asgn => {
+          const course = state.courses.find(c => c.id === asgn.courseId);
+          const card = document.createElement('div');
+          card.className = "bg-white p-5 rounded-lg shadow hover:shadow-md flex flex-col";
+          card.innerHTML = `
+            <div>
+              <h3 class="font-semibold text-gray-800 mb-1">${asgn.title}</h3>
+              <p class="text-gray-500 text-sm mb-2">Subject: ${course.subject} | Due: ${asgn.dueDate}</p>
+              <p class="text-gray-500 text-xs mb-4"> 5 Marks</p>
+            </div>
+            <textarea id="concept-${asgn.id}" placeholder="Write your concept explanation here (max 500 letters)" maxlength="500" rows="6" class="p-3 border border-gray-300 rounded resize-y w-full mb-4"></textarea>
+            <input type="file" id="file-${asgn.id}" class="text-sm w-full mb-4">
+            <button onclick="submitAssignment('${asgn.id}')" class="mt-auto px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition">Submit Assignment</button>
+          `;
+          assignmentsList.appendChild(card);
+      });
+  }
 
   // Render Submitted Assignments
   const submittedAssignmentsList = document.getElementById('student-submitted-assignments-list');
